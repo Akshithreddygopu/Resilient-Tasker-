@@ -6,8 +6,14 @@ data/
 *.mv.db
 *.trace.db
 
-# Application logs
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Application logs & archives
 *.log
+*.zip
 
 # IDE & OS files
 .idea/
