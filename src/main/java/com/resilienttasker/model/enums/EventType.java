@@ -1,0 +1,17 @@
+package com.resilienttasker.model.enums;
+
+public enum EventType {
+    JOB_CREATED,
+    JOB_SCHEDULED,
+    JOB_QUEUED,
+    TASK_ASSIGNED,
+    TASK_STARTED,
+    TASK_SUCCEEDED,
+    TASK_FAILED,
+    RETRY_SCHEDULED,
+    RETRY_STARTED,
+    WORKER_STATUS_CHANGED,
+    SCHEDULER_PAUSED,
+    SCHEDULER_RESUMED,
+    RECOVERY_PERFORMED
+}

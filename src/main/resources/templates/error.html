@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resilient Tasker - Application Error</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div class="container" style="max-width: 700px; margin-top: 60px;">
+    <div class="table-card" style="border-color: #f43f5e; text-align: center; padding: 40px 24px;">
+        <div style="font-size: 3rem; color: #f43f5e; margin-bottom: 16px;">&#9888;</div>
+        <h2 style="color: #fff; margin-bottom: 8px;">An Error Occurred</h2>
+        <p style="color: var(--text-secondary); margin-bottom: 24px;">The application encountered an unexpected situation processing your request.</p>
+
+        <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px; text-align: left; font-size: 0.85rem; margin-bottom: 24px;">
+            <p style="margin-bottom: 6px;"><strong style="color: var(--text-secondary);">Status Code:</strong> <span th:text="${status} ?: 500" style="color: #fb7185;">500</span></p>
+            <p style="margin-bottom: 6px;"><strong style="color: var(--text-secondary);">Error:</strong> <span th:text="${error} ?: 'Internal Server Error'" style="color: #fb7185;">Internal Server Error</span></p>
+            <p style="margin-bottom: 6px;"><strong style="color: var(--text-secondary);">Path:</strong> <span th:text="${path} ?: '/'" style="color: #cbd5e1;">/</span></p>
+            <p style="margin-bottom: 6px;" th:if="${message}"><strong style="color: var(--text-secondary);">Details:</strong> <span th:text="${message}" style="color: #cbd5e1;">Details</span></p>
+            <p><strong style="color: var(--text-secondary);">Timestamp:</strong> <span th:text="${#dates.format(#dates.createNow(), 'yyyy-MM-dd HH:mm:ss')}">Time</span></p>
+        </div>
+
+        <a href="/" class="btn btn-primary">&#8592; Return to Dashboard</a>
+    </div>
+</div>
+</body>
+</html>

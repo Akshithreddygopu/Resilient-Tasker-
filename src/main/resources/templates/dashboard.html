@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resilient Tasker - Job Scheduling Framework</title>
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body>
+<div class="container">
+
+    <!-- Header Section -->
+    <header>
+        <div class="brand">
+            <h1>
+                <span>&#9881;</span> Resilient Tasker
+                <span class="project-badge">v2.0 Academic Edition</span>
+            </h1>
+            <p>Fault-Tolerant Job Scheduling, Priority Queue Management &amp; Concurrency Engine</p>
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-primary" onclick="seedDemoJobs()">&#9658; Seed Demo Jobs</button>
+            <a href="/h2-console" target="_blank" class="btn btn-outline" title="Open persistent database console">H2 Database</a>
+        </div>
+    </header>
+
+    <!-- Honest Architecture Limitation Notice -->
+    <div class="honest-notice">
+        <div>
+            <strong>Architecture Notice:</strong> This academic framework runs locally inside a single Java process. Worker-1, Worker-2, and Worker-3 are simulated logical worker nodes backed by a fixed Java <code>ThreadPoolExecutor</code>. It is designed to demonstrate concurrency, thread-safe queues, and backoff recovery, not a multi-machine physical cluster.
+        </div>
+    </div>
+
+    <!-- Flash Alerts (if redirected from MVC form submit) -->
+    <div th:if="${errorMessage}" style="background: rgba(244, 63, 94, 0.15); border: 1px solid rgba(244, 63, 94, 0.4); color: #fda4af; padding: 12px 18px; border-radius: 8px; margin-bottom: 16px;" th:text="${errorMessage}"></div>
+    <div th:if="${successMessage}" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; padding: 12px 18px; border-radius: 8px; margin-bottom: 16px;" th:text="${successMessage}"></div>
+
+    <!-- Scheduler Control Area -->
+    <div class="control-bar">
+        <div class="status-indicator">
+            <div id="pulseDot" th:class="${schedulerState.name() == 'RUNNING' ? 'pulse-dot' : 'pulse-dot paused'}"></div>
+            <div>
+                <span style="font-size:0.8rem; color:var(--text-secondary); text-transform:uppercase;">Scheduler Status:</span>
+                <span id="schedulerStateBadge" th:class="${schedulerState.name() == 'RUNNING' ? 'badge badge-online' : 'badge badge-offline'}"
+                      th:text="${schedulerState.name()}">RUNNING</span>
+            </div>
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-success" onclick="resumeScheduler()">&#9654; Start / Resume</button>
+            <button class="btn btn-warning" onclick="pauseScheduler()">&#10074;&#10074; Pause Scheduler</button>
+        </div>
+    </div>
+
+    <!-- Summary Metrics Cards -->
+    <div class="metrics-grid">
+        <div class="metric-card">
+            <span class="title">Total Jobs</span>
+            <span class="value" id="metricTotalJobs" th:text="${summary != null ? summary.totalJobs : jobs.size()}">0</span>
+            <span class="subtext">Registered definitions</span>
+        </div>
+        <div class="metric-card">
+            <span class="title">Queued Runs</span>
+            <span class="value" id="metricQueued" style="color:#818cf8;" th:text="${summary != null ? summary.queuedCount : 0}">0</span>
+            <span class="subtext">Awaiting worker dispatch</span>
+        </div>
+        <div class="metric-card">
+            <span class="title">Running Now</span>
+            <span class="value" id="metricRunning" style="color:#fbbf24;" th:text="${summary != null ? summary.runningCount : 0}">0</span>
+            <span class="subtext">Active worker threads</span>
+        </div>
+        <div class="metric-card">
+            <span class="title">Completed</span>
+            <span class="value" id="metricCompleted" style="color:#34d399;" th:text="${summary != null ? summary.completedCount : 0}">0</span>
+            <span class="subtext">Successful executions</span>
+        </div>
+        <div class="metric-card">
+            <span class="title">Failed</span>
+            <span class="value" id="metricFailed" style="color:#fb7185;" th:text="${summary != null ? summary.failedCount : 0}">0</span>
+            <span class="subtext">Retries exhausted</span>
+        </div>
+        <div class="metric-card">
+            <span class="title">Total Retries</span>
+            <span class="value" id="metricRetries" style="color:#c084fc;" th:text="${summary != null ? summary.retriesCount : 0}">0</span>
+            <span class="subtext">Exponential backoffs</span>
+        </div>
+        <div class="metric-card">
+            <span class="title">Avg Duration</span>
+            <span class="value" id="metricAvgDuration" style="color:#38bdf8;" th:text="${(summary != null ? summary.averageDurationSeconds : 0.0) + 's'}">0.0s</span>
+            <span class="subtext">Local execution time</span>
+        </div>
+    </div>
+
+    <!-- Worker Nodes Panel -->
+    <div class="section-title">
+        <span>Simulated Worker Nodes (Concurrency Pool)</span>
+        <span style="font-size:0.8rem; font-weight:normal; color:var(--text-secondary);">3 Active Logical Workers</span>
+    </div>
+    <div class="workers-grid">
+        <div th:each="worker : ${workers}" th:id="'worker-card-' + ${worker.id}" class="worker-card">
+            <div class="worker-header">
+                <span class="worker-name" th:text="${worker.id}">Worker-1</span>
+                <div class="worker-badges">
+                    <span th:class="'badge state-badge badge-' + ${#strings.toLowerCase(worker.state)}"
+                          th:text="${worker.state}">ONLINE</span>
+                    <span th:class="'badge activity-badge badge-' + ${#strings.toLowerCase(worker.activity)}"
+                          th:text="${worker.activity}">IDLE</span>
+                </div>
+            </div>
+            <div class="worker-current-job">
+                <span th:if="${worker.currentExecutionId != null}">Processing Run: <strong th:text="'#' + ${worker.currentExecutionId}">#1</strong></span>
+                <span th:if="${worker.currentExecutionId == null}">Idle - Waiting for work</span>
+            </div>
+            <div class="worker-stats">
+                <span>Completed: <strong class="stat-completed" th:text="${worker.completedTasksCount}">0</strong></span>
+                <span>Failed: <strong class="stat-failed" th:text="${worker.failedTasksCount}">0</strong></span>
+            </div>
+            <button class="btn btn-outline btn-sm" th:data-worker-id="${worker.id}" onclick="toggleWorker(this.dataset.workerId)">
+                Toggle Online/Offline
+            </button>
+        </div>
+    </div>
+
+    <!-- Create Job Form -->
+    <div class="form-card">
+        <div class="section-title">Create New Scheduled Job</div>
+        <form id="createJobForm">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="jobName">Job Name *</label>
+                    <input type="text" id="jobName" required placeholder="e.g. Sync Customer Records">
+                </div>
+                <div class="form-group">
+                    <label for="jobPriority">Priority *</label>
+                    <select id="jobPriority" required>
+                        <option value="HIGH">HIGH (Dispatched First)</option>
+                        <option value="MEDIUM" selected>MEDIUM</option>
+                        <option value="LOW">LOW</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="taskType">Built-in Safe Task Type *</label>
+                    <select id="taskType" required>
+                        <option value="SUCCESS">SUCCESS (Completes cleanly)</option>
+                        <option value="FAIL_ONCE">FAIL_ONCE (Tests retry recovery)</option>
+                        <option value="ALWAYS_FAIL">ALWAYS_FAIL (Tests max retry limit)</option>
+                        <option value="RANDOM_FAILURE">RANDOM_FAILURE (Intermittent glitches)</option>
+                        <option value="SLOW">SLOW (Tests worker busy state)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="scheduleType">Schedule Type *</label>
+                    <select id="scheduleType" required>
+                        <option value="IMMEDIATE" selected>IMMEDIATE</option>
+                        <option value="ONE_TIME">ONE_TIME (Specific Date/Time)</option>
+                        <option value="RECURRING_INTERVAL">RECURRING_INTERVAL (Fixed Interval)</option>
+                    </select>
+                </div>
+                <div class="form-group" id="oneTimeGroup" style="display:none;">
+                    <label for="scheduledDateTime">Run At Date &amp; Time *</label>
+                    <input type="datetime-local" id="scheduledDateTime">
+                </div>
+                <div class="form-group" id="recurringGroup" style="display:none;">
+                    <label for="repeatInterval">Repeat Interval (Seconds) *</label>
+                    <input type="number" id="repeatInterval" min="1" placeholder="e.g. 15">
+                </div>
+                <div class="form-group">
+                    <label for="maxRetries">Max Retries</label>
+                    <input type="number" id="maxRetries" min="0" value="2" placeholder="2">
+                </div>
+            </div>
+            <div class="form-group" style="margin-bottom:16px;">
+                <label for="jobDescription">Description</label>
+                <input type="text" id="jobDescription" placeholder="Short description of task goal">
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                    <input type="checkbox" id="jobEnabled" checked>
+                    <span>Enabled immediately</span>
+                </label>
+                <button type="submit" class="btn btn-primary">&#43; Create &amp; Schedule Job</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Two-column Layout: Jobs & Event Logs -->
+    <div class="layout-grid">
+
+        <!-- Registered Jobs -->
+        <div class="table-card">
+            <div class="section-title">Registered Jobs</div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Priority</th>
+                        <th>Task</th>
+                        <th>Schedule</th>
+                        <th>Next Run</th>
+                        <th>Latest Run</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody id="jobsTableBody">
+                    <tr th:each="j : ${jobs}">
+                        <td th:text="'#' + ${j.id}">#1</td>
+                        <td><strong th:text="${j.name}">Job Name</strong></td>
+                        <td><span th:class="'priority-' + ${#strings.toLowerCase(j.priority)}" th:text="${j.priority}">HIGH</span></td>
+                        <td th:text="${j.taskType}">SUCCESS</td>
+                        <td th:text="${j.scheduleType}">IMMEDIATE</td>
+                        <td th:text="${j.nextRunAt != null ? #temporals.format(j.nextRunAt, 'HH:mm:ss') : 'N/A'}">N/A</td>
+                        <td>
+                            <span th:class="${j.latestStatus != 'NONE' ? 'badge badge-' + #strings.toLowerCase(j.latestStatus) : 'badge badge-offline'}"
+                                  th:text="${j.latestStatus}">NONE</span>
+                        </td>
+                        <td>
+                            <span th:class="'badge ' + (${j.enabled} ? 'badge-online' : 'badge-offline')"
+                                  th:text="${j.enabled ? 'ENABLED' : 'DISABLED'}">ENABLED</span>
+                        </td>
+                        <td>
+                            <div style="display:flex; gap:6px;">
+                                <button class="btn btn-outline btn-sm" th:data-job-id="${j.id}" onclick="triggerJob(this.dataset.jobId)" title="Trigger Run Now">&#9654; Run</button>
+                                <button class="btn btn-outline btn-sm" th:data-job-id="${j.id}" onclick="toggleJob(this.dataset.jobId)" th:text="${j.enabled ? 'Disable' : 'Enable'}">Disable</button>
+                                <button class="btn btn-outline btn-sm" th:data-job-id="${j.id}" onclick="deleteJob(this.dataset.jobId)" style="color:#f43f5e;">&times;</button>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr th:if="${jobs.isEmpty()}">
+                        <td colspan="9" style="text-align:center; color:#64748b;">No jobs registered yet. Click "Seed Demo Jobs" above!</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Real-time Event Log -->
+        <div class="table-card">
+            <div class="section-title">
+                <span>Task Execution &amp; Audit Logs</span>
+                <span style="font-size:0.75rem; color:var(--text-muted);">Auto-refreshed</span>
+            </div>
+            <div class="log-stream" id="eventLogStream">
+                <div th:each="ev : ${events}" class="log-entry">
+                    <span class="log-time" th:text="'[' + ${#temporals.format(ev.createdAt, 'HH:mm:ss')} + ']'">[12:00:00]</span>
+                    <span class="log-type" th:text="'[' + ${ev.eventType} + ']'">[JOB_QUEUED]</span>
+                    <span class="log-msg" th:text="${ev.message}">Message</span>
+                </div>
+                <div th:if="${events.isEmpty()}" style="color:#64748b; padding:10px;">No events recorded yet.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Execution History Table -->
+    <div class="table-card">
+        <div class="section-title">Execution History (All Runs)</div>
+        <div class="table-responsive">
+            <table>
+                <thead>
+                <tr>
+                    <th>Run ID</th>
+                    <th>Job Name</th>
+                    <th>Status</th>
+                    <th>Attempt</th>
+                    <th>Worker</th>
+                    <th>Execution Time</th>
+                    <th>Last Error</th>
+                </tr>
+                </thead>
+                <tbody id="executionsTableBody">
+                <tr th:each="e : ${executions}">
+                    <td th:text="'#' + ${e.id}">#1</td>
+                    <td th:text="${e.job.name}">Job Name</td>
+                    <td><span th:class="'badge badge-' + ${#strings.toLowerCase(e.status)}" th:text="${e.status}">COMPLETED</span></td>
+                    <td th:text="'Attempt ' + ${e.attemptCount} + ' / ' + (${e.job.maxRetries} + 1)">Attempt 1 / 3</td>
+                    <td th:text="${e.assignedWorkerId != null ? e.assignedWorkerId : '-'}">-</td>
+                    <td th:text="(${e.startedAt != null ? #temporals.format(e.startedAt, 'HH:mm:ss') : '-'}) + ' - ' + (${e.completedAt != null ? #temporals.format(e.completedAt, 'HH:mm:ss') : '-'})">-</td>
+                    <td th:text="${e.lastError != null ? e.lastError : '-'}">-</td>
+                </tr>
+                <tr th:if="${executions.isEmpty()}">
+                    <td colspan="7" style="text-align:center; color:#64748b;">No executions logged yet.</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Floating Toast Message -->
+<div id="toast">Action completed</div>
+
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>
