@@ -14,7 +14,7 @@ Thank you for your interest in contributing to **Resilient Tasker**!
    git checkout -b feature/your-feature-name
    ```
 3. **Follow Code Standards**:
-   - Java 21 syntax and Spring Boot 3 conventions.
+   - Java 25 syntax and Spring Boot 3 conventions.
    - Keep controllers thin and place scheduling/business logic in `@Service` classes.
    - Never hold `@Transactional` database transactions open during task execution.
    - Keep formatting consistent with `.editorconfig`.

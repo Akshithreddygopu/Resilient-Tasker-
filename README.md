@@ -2,7 +2,7 @@
 
 **Fault-Tolerant Job Scheduling Framework (Version 2.0)**
 
-Resilient Tasker is a Java 21 and Spring Boot 3 background job scheduling framework built for reliable task execution, priority queue management, multithreaded worker simulation, exponential backoff retries, and crash recovery.
+Resilient Tasker is a Java 25 and Spring Boot 3 background job scheduling framework built for reliable task execution, priority queue management, multithreaded worker simulation, exponential backoff retries, and crash recovery.
 
 > [!NOTE]
 > **Architecture Scope Note:** This application runs locally inside a single Java Virtual Machine. `Worker-1`, `Worker-2`, and `Worker-3` are logical worker nodes backed by a fixed `ExecutorService` thread pool rather than separate physical servers or a distributed cluster.
@@ -41,7 +41,7 @@ Background jobs frequently experience transient failures such as temporary netwo
 ---
 
 ## 5. Technology Stack
-- **Backend**: Java 21, Spring Boot 3.3.5 (Spring MVC, Spring Data JPA / Hibernate, Bean Validation)
+- **Backend**: Java 25 LTS, Spring Boot 3.3.5 (Spring MVC, Spring Data JPA / Hibernate, Bean Validation)
 - **Frontend**: Thymeleaf, HTML5, CSS3, Vanilla JavaScript (2-second REST polling)
 - **Database**: H2 Database (persistent file mode: `./data/resilienttasker`)
 - **Concurrency**: `PriorityBlockingQueue`, `ExecutorService` (`Executors.newFixedThreadPool`), `@Scheduled`, `AtomicInteger`, `AtomicLong`, `TransactionTemplate`
@@ -114,7 +114,7 @@ resilient-tasker/
 ## 8. Installation Instructions
 
 ### Prerequisites
-- **Java 21 LTS** (`java -version`)
+- **Java 25 LTS** (`java -version`)
 - **Apache Maven 3.9+** (`mvn -version`)
 
 ### Setup & Build

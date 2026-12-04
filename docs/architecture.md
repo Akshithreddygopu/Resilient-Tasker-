@@ -1,7 +1,7 @@
 # Resilient Tasker - System Architecture
 
 ## 1. Overview
-Resilient Tasker is a single-JVM, fault-tolerant job scheduling framework built with Java 21 and Spring Boot 3.3.5. It simulates three logical worker nodes (`Worker-1`, `Worker-2`, `Worker-3`) backed by a bounded `ExecutorService` thread pool and uses an H2 persistent file database as the durable source of truth.
+Resilient Tasker is a single-JVM, fault-tolerant job scheduling framework built with Java 25 LTS and Spring Boot 3.3.5. It simulates three logical worker nodes (`Worker-1`, `Worker-2`, `Worker-3`) backed by a bounded `ExecutorService` thread pool and uses an H2 persistent file database as the durable source of truth.
 
 > **Architectural Scope Note:** Version 2.0 (Academic Edition) runs locally inside one Java process. Multi-machine cluster consensus, distributed message brokers (Kafka/RabbitMQ/Redis), and remote worker deployment are intentionally out of scope.
 
